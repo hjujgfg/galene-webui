@@ -1,8 +1,58 @@
 <script lang="ts">
+    import { onMount } from 'svelte';
     import { goto } from '$app/navigation';
     import { rtc } from '$lib/rtc.svelte';
 
+    const HIDE_DELAY_MS = 3000;
+
     let copied = $state(false);
+    let controlsVisible = $state(true);
+    let hoveringControls = $state(false);
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function resetHideTimer() {
+        controlsVisible = true;
+        if (hideTimer !== undefined) {
+            clearTimeout(hideTimer);
+        }
+        if (!hoveringControls) {
+            hideTimer = setTimeout(() => {
+                controlsVisible = false;
+            }, HIDE_DELAY_MS);
+        }
+    }
+
+    function handleMouseEnter() {
+        hoveringControls = true;
+        controlsVisible = true;
+        if (hideTimer !== undefined) {
+            clearTimeout(hideTimer);
+            hideTimer = undefined;
+        }
+    }
+
+    function handleMouseLeave() {
+        hoveringControls = false;
+        resetHideTimer();
+    }
+
+    onMount(() => {
+        resetHideTimer();
+
+        const events: Array<keyof WindowEventMap> = ['mousemove', 'mousedown', 'touchstart', 'keydown'];
+        for (const event of events) {
+            window.addEventListener(event, resetHideTimer, { passive: true });
+        }
+
+        return () => {
+            if (hideTimer !== undefined) {
+                clearTimeout(hideTimer);
+            }
+            for (const event of events) {
+                window.removeEventListener(event, resetHideTimer);
+            }
+        };
+    });
 
     function copyRoomLink() {
         navigator.clipboard.writeText(window.location.href);
@@ -16,7 +66,15 @@
     }
 </script>
 
-<div class="media-controls glass">
+<div
+    class="media-controls glass"
+    class:hidden={!controlsVisible}
+    role="toolbar"
+    aria-label="Media controls"
+    tabindex="-1"
+    onmouseenter={handleMouseEnter}
+    onmouseleave={handleMouseLeave}
+>
     <button 
         class="share-btn"
         onclick={copyRoomLink}
@@ -94,9 +152,16 @@
         position: fixed;
         bottom: 2rem;
         left: 50%;
-        transform: translateX(-50%);
+        transform: translateX(-50%) translateY(0);
         z-index: 100;
         border-radius: 50px;
+        opacity: 1;
+        transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .media-controls.hidden {
+        opacity: 0;
+        transform: translateX(-50%) translateY(1rem);
+        pointer-events: none;
     }
     button {
         padding: 0.5rem 1rem;
